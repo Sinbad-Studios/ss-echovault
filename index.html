@@ -115,6 +115,18 @@
       }
     }
 
+    /* The control a training pop-up is about shows above the dimmed screen;
+       the others stay hidden until the pop-up closes. */
+    #mobile-controls:has([class*="tut-glow-"]) {
+      z-index: 45;
+    }
+    #mobile-controls:has([class*="tut-glow-"]) :is(#left-stick-anchor, #sonar-action-btn, #hud-gadgets button) {
+      pointer-events: none;
+    }
+    #mobile-controls:has([class*="tut-glow-"]) :is(#left-stick-anchor, #sonar-action-btn, #hud-gadgets button):not([class*="tut-glow-"]) {
+      visibility: hidden;
+    }
+
     .tut-glow-cyan {
       animation: tutPulseCyan 1.15s ease-in-out infinite !important;
       border-color: #22d3ee !important;
@@ -193,23 +205,28 @@
     </div>
   </div>
 
-  <!-- Live In-Game Tactical Tutorial Banner (First-Time & Enemy Encounter Coaching) -->
-  <div id="tutorial-banner" class="hidden absolute top-[72px] left-3 right-3 z-20 pointer-events-auto">
-    <div class="glass-panel rounded-xl p-2.5 border border-cyan-400/50 shadow-[0_0_24px_rgba(34,211,238,0.22)] flex items-start gap-2.5">
-      <div id="tut-icon" class="w-8 h-8 rounded-lg bg-cyan-950/80 border border-cyan-400/40 flex items-center justify-center text-cyan-300 text-sm shrink-0 mt-0.5">
+  <!-- Live In-Game Tactical Tutorial Banner (Centered, Pauses Game Until Next/Skip) -->
+  <div id="tutorial-banner" class="hidden absolute inset-0 z-40 flex items-center justify-center p-5 bg-black/75 backdrop-blur-[3px] pointer-events-auto">
+    <div id="tut-card" class="w-full max-w-[320px] glass-panel rounded-2xl p-4 border border-cyan-400/60 shadow-[0_0_40px_rgba(34,211,238,0.28)] flex flex-col gap-3 text-center">
+      <div class="flex items-center justify-between gap-2">
+        <span id="tut-step-tag" class="text-[10px] font-extrabold tracking-[0.16em] text-cyan-400 uppercase">TUTORIAL 1/7</span>
+        <button id="btn-tut-skip" type="button" class="text-[10px] font-bold text-slate-400 hover:text-white uppercase tracking-wider px-2 py-0.5 rounded bg-slate-900/90 border border-slate-700/70">
+          SKIP
+        </button>
+      </div>
+      <div id="tut-icon" class="w-12 h-12 mx-auto rounded-xl bg-cyan-950/80 border border-cyan-400/40 flex items-center justify-center text-cyan-300 text-2xl shadow-[0_0_20px_rgba(34,211,238,0.2)]">
         ◎
       </div>
-      <div class="flex-1 min-w-0">
-        <div class="flex items-center justify-between gap-2">
-          <span id="tut-step-tag" class="text-[9px] font-extrabold tracking-[0.16em] text-cyan-400 uppercase">TUTORIAL 1/5</span>
-          <button id="btn-tut-skip" type="button" class="text-[9px] font-bold text-slate-400 hover:text-white uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-900/80 border border-slate-700/60">
-            SKIP
-          </button>
-        </div>
-        <div id="tut-title" class="text-xs font-extrabold text-white mt-0.5">Weak Ping (Whisper)</div>
-        <p id="tut-desc" class="text-[10px] text-slate-300 leading-snug mt-0.5">
+      <div>
+        <div id="tut-title" class="font-display text-base font-bold text-white">Weak Ping (Whisper)</div>
+        <p id="tut-desc" class="text-xs text-slate-300 leading-relaxed mt-1.5">
           Tap quickly or press Space for a quiet, short-range echo.
         </p>
+      </div>
+      <div class="flex items-center gap-2 pt-1">
+        <button id="btn-tut-next" type="button" class="tactical-btn w-full py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-extrabold text-xs tracking-[0.16em] uppercase shadow-[0_0_18px_rgba(34,211,238,0.35)]">
+          NEXT
+        </button>
       </div>
     </div>
   </div>
@@ -1058,8 +1075,8 @@
 
     carve(rows - 1, Math.floor(cols / 2));
 
-    // Carve fewer extra loops on high floors so labyrinths stay tighter & harder
-    const extraOpenings = Math.max(1, Math.floor((cols * rows) * (floor >= 8 ? 0.08 : floor >= 4 ? 0.14 : 0.22)));
+    // Carve more extra loops on Floors 1–5 so early vaults are open & easier to navigate
+    const extraOpenings = Math.max(2, Math.floor((cols * rows) * (floor <= 5 ? 0.34 : floor >= 8 ? 0.08 : 0.14)));
     for (let i = 0; i < extraOpenings; i++) {
       const r = Math.floor(rand() * (rows - 1));
       const c = Math.floor(rand() * (cols - 1));
@@ -1177,8 +1194,9 @@
     };
 
     // Spawn Sweep Drones strictly outside safe player spawn zone (>= 250px)
-    const droneCount = Math.min(5, 1 + Math.floor(floor / 2));
-    const minDroneDist = Math.max(250, arenaH * 0.46);
+    // Floors 1–3: 1 slow drone | Floors 4–5: 2 drones | Floor 6+: scales up
+    const droneCount = floor <= 3 ? 1 : floor <= 5 ? 2 : Math.min(5, 1 + Math.floor(floor / 2));
+    const minDroneDist = Math.max(260, arenaH * 0.48);
     for (let d = 0; d < droneCount; d++) {
       let r1 = Math.floor(rand() * Math.max(1, rows - 2));
       let c1 = Math.floor(rand() * cols);
@@ -1206,7 +1224,7 @@
         y: p1.y,
         waypoints: [p1, p2],
         wpIndex: 1,
-        baseSpeed: 54 + Math.min(34, floor * 2.4),
+        baseSpeed: floor <= 5 ? 38 + floor * 2.2 : 54 + Math.min(34, floor * 2.4),
         state: 'PATROL',
         targetX: p2.x,
         targetY: p2.y,
@@ -1218,9 +1236,9 @@
       });
     }
 
-    // Spawn Listener Turrets on Floor 4+ far away from player spawn (>= 300px)
-    if (floor >= 4) {
-      const turretCount = Math.min(3, Math.floor((floor - 2) / 2));
+    // Spawn Listener Turrets on Floor 6+ (keeps Floors 1–5 friendly) far from player spawn (>= 300px)
+    if (floor >= 6) {
+      const turretCount = Math.min(3, Math.floor((floor - 4) / 2));
       const minTurretDist = Math.max(300, arenaH * 0.54);
       for (let t = 0; t < turretCount; t++) {
         let tr = 0;
@@ -1322,16 +1340,268 @@
   }
 
   // --------------------------------------------------------------------------
-  // 6. ACOUSTIC PROPAGATION & LUMINESCENCE ENGINE
+  // 11B. IN-GAME TUTORIAL & FIRST-ENCOUNTER ENEMY COACHING (CENTERED & PAUSED)
+  // --------------------------------------------------------------------------
+  const TUTORIAL_STEPS = [
+    {
+      id: 'WHISPER_PING',
+      tag: 'MOBILE TRAINING 1/7',
+      icon: '◌',
+      title: 'Right Thumb: Tap PING',
+      desc: 'Tap the glowing PING button once with your right thumb. It reveals nearby walls quietly without alerting distant hunters. (PC: Space)',
+      highlight: 'ping-cyan',
+      accent: 'cyan'
+    },
+    {
+      id: 'SONAR_PULSE',
+      tag: 'MOBILE TRAINING 2/7',
+      icon: '◎',
+      title: 'Right Thumb: Hold PING',
+      desc: 'HOLD the PING button for 0.5s+ then release to reveal the whole map—watch out, hunters hear loud pulses!',
+      highlight: 'ping-amber',
+      accent: 'amber'
+    },
+    {
+      id: 'LURE_ENEMY',
+      tag: 'MOBILE TRAINING 3/7',
+      icon: '▲',
+      title: 'Counter the First Enemy',
+      desc: 'Sweep Drones rush toward sound. Tap PING far away (or tap the DECOY button) to LURE them off their route, then quietly slip past!',
+      highlight: 'none',
+      accent: 'rose'
+    },
+    {
+      id: 'MOVE',
+      tag: 'MOBILE TRAINING 4/7',
+      icon: '➤',
+      title: 'Left Thumb: MOVE Stick',
+      desc: 'Touch and drag anywhere on the left side with your left thumb to glide silently. Prefer one-hand play? Tap DUAL in the top bar for DRAG mode.',
+      highlight: 'move',
+      accent: 'cyan'
+    },
+    {
+      id: 'KEYCARD',
+      tag: 'MOBILE TRAINING 5/7',
+      icon: '◆',
+      title: 'Pick Up the Keycard',
+      desc: 'Glide into the glowing GOLD KEYCARD first! The Extraction Hatch stays locked until you pick it up.',
+      highlight: 'none',
+      accent: 'amber'
+    },
+    {
+      id: 'NITRO',
+      tag: 'MOBILE TRAINING 6/7',
+      icon: '⚡',
+      title: 'Tap NITRO Sprint Button',
+      desc: 'Tap the glowing green NITRO button at the bottom to burst 1.85x faster when escaping a drone! (PC: SHIFT)',
+      highlight: 'nitro',
+      accent: 'emerald'
+    },
+    {
+      id: 'EXTRACT',
+      tag: 'MOBILE TRAINING 7/7',
+      icon: '◎',
+      title: 'Extraction Available!',
+      desc: 'Once you have the keycard, steer into the glowing GREEN HATCH to clear the vault and open the Sonar Lab.',
+      highlight: 'none',
+      accent: 'emerald'
+    }
+  ];
+
+  const ENEMY_TUTORIALS = {
+    drone: {
+      tag: 'NEW THREAT • SWEEP DRONE',
+      icon: '▲',
+      title: 'Sweep Drone — Lure & Outmaneuver',
+      desc: 'Rushes toward any sound origin. Counter: Ping farther away (or use a Decoy) to lure it off-course, then quietly glide past!'
+    },
+    turret: {
+      tag: 'NEW THREAT • LISTENER TURRET',
+      icon: '◉',
+      title: 'Listener Turret — Outmaneuver',
+      desc: 'Fires a stun laser 0.75s after hearing sound within 350px. Counter: Never stand still after pinging; duck behind walls.'
+    },
+    hound: {
+      tag: 'NEW THREAT • STALKER HOUND',
+      icon: '◆',
+      title: 'Stalker Hound — Outmaneuver',
+      desc: 'Sprints 1.35x faster for 3s when it hears a Long Sonar Pulse. Counter: Use Weak Whisper Pings or Acoustic Decoys!'
+    }
+  };
+
+  const tutorialState = {
+    active: false,
+    stepIndex: 0,
+    isEnemyCard: false
+  };
+
+  function clearTutorialHighlights() {
+    ['sonar-action-btn', 'left-stick-anchor', 'btn-use-nitro'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('tut-glow-cyan', 'tut-glow-amber', 'tut-glow-emerald');
+    });
+  }
+
+  function applyTutorialHighlight(highlight) {
+    clearTutorialHighlights();
+    if (highlight === 'ping-cyan') {
+      const el = document.getElementById('sonar-action-btn');
+      if (el) el.classList.add('tut-glow-cyan');
+    } else if (highlight === 'ping-amber') {
+      const el = document.getElementById('sonar-action-btn');
+      if (el) el.classList.add('tut-glow-amber');
+    } else if (highlight === 'move') {
+      const el = document.getElementById('left-stick-anchor');
+      if (el) el.classList.add('tut-glow-cyan');
+    } else if (highlight === 'nitro') {
+      const el = document.getElementById('btn-use-nitro');
+      if (el) el.classList.add('tut-glow-emerald');
+    }
+  }
+
+  function showTutorialBanner({ tag, icon, title, desc, borderColor = 'border-cyan-400/60', tagColor = 'text-cyan-400', highlight = 'none', btnLabel = 'NEXT' }) {
+    const banner = document.getElementById('tutorial-banner');
+    if (!banner) return;
+
+    // Pause active gameplay whenever a tutorial briefing is displayed
+    if (state.mode === 'PLAYING') {
+      state.mode = 'TUTORIAL_PAUSE';
+      resetActiveInputs();
+    }
+
+    const panel = document.getElementById('tut-card');
+    if (panel) {
+      panel.className = `w-full max-w-[320px] glass-panel rounded-2xl p-4 border ${borderColor} shadow-[0_0_40px_rgba(34,211,238,0.28)] flex flex-col gap-3 text-center`;
+    }
+    const tagEl = document.getElementById('tut-step-tag');
+    if (tagEl) {
+      tagEl.textContent = tag;
+      tagEl.className = `text-[10px] font-extrabold tracking-[0.16em] ${tagColor} uppercase`;
+    }
+    const iconEl = document.getElementById('tut-icon');
+    if (iconEl) iconEl.textContent = icon;
+    const titleEl = document.getElementById('tut-title');
+    if (titleEl) titleEl.textContent = title;
+    const descEl = document.getElementById('tut-desc');
+    if (descEl) descEl.textContent = desc;
+    const nextBtn = document.getElementById('btn-tut-next');
+    if (nextBtn) nextBtn.textContent = btnLabel;
+
+    applyTutorialHighlight(highlight);
+    banner.classList.remove('hidden');
+  }
+
+  function hideTutorialBanner(resumePlay = true) {
+    clearTutorialHighlights();
+    const banner = document.getElementById('tutorial-banner');
+    if (banner) banner.classList.add('hidden');
+    if (resumePlay && state.mode === 'TUTORIAL_PAUSE') {
+      state.mode = 'PLAYING';
+    }
+  }
+
+  function showCurrentTutorialStep() {
+    const step = TUTORIAL_STEPS[tutorialState.stepIndex];
+    if (!step) {
+      tutorialState.active = false;
+      MetaStore.data.tutorialDone = true;
+      MetaStore.save();
+      hideTutorialBanner(true);
+      return;
+    }
+    const borderMap = {
+      cyan: 'border-cyan-400/65',
+      amber: 'border-amber-400/65',
+      rose: 'border-rose-400/65',
+      emerald: 'border-emerald-400/65'
+    };
+    const tagMap = {
+      cyan: 'text-cyan-400',
+      amber: 'text-amber-400',
+      rose: 'text-rose-400',
+      emerald: 'text-emerald-400'
+    };
+    const isLast = tutorialState.stepIndex === TUTORIAL_STEPS.length - 1;
+    showTutorialBanner({
+      ...step,
+      borderColor: borderMap[step.accent] || 'border-cyan-400/65',
+      tagColor: tagMap[step.accent] || 'text-cyan-400',
+      btnLabel: isLast ? 'PLAY' : 'NEXT'
+    });
+  }
+
+  function initTutorialForFloor(floor) {
+    tutorialState.isEnemyCard = false;
+    if (!MetaStore.data.tutorialDone && floor === 1) {
+      if ((MetaStore.data.gadgets.nitro || 0) <= 0) {
+        MetaStore.data.gadgets.nitro = 1;
+        MetaStore.save();
+        updateHUD();
+      }
+      tutorialState.active = true;
+      tutorialState.stepIndex = 0;
+      showCurrentTutorialStep();
+      return;
+    }
+
+    const seen = MetaStore.data.seenEnemies || [];
+    for (const e of state.enemies) {
+      if (!seen.includes(e.type) && ENEMY_TUTORIALS[e.type]) {
+        seen.push(e.type);
+        MetaStore.data.seenEnemies = seen;
+        MetaStore.save();
+        tutorialState.isEnemyCard = true;
+        const et = ENEMY_TUTORIALS[e.type];
+        const color = e.type === 'drone' ? 'rose' : e.type === 'turret' ? 'amber' : 'purple';
+        showTutorialBanner({
+          ...et,
+          borderColor: `border-${color}-400/65`,
+          tagColor: `text-${color}-400`,
+          btnLabel: 'GOT IT'
+        });
+        return;
+      }
+    }
+    hideTutorialBanner(false);
+  }
+
+  function onTutorialAction() {
+    // Tutorial now advances strictly via the centered NEXT / GOT IT / SKIP buttons while paused
+  }
+  bindClick('btn-tut-next', () => {
+    if (tutorialState.isEnemyCard) {
+      tutorialState.isEnemyCard = false;
+      hideTutorialBanner(true);
+      return;
+    }
+    if (!tutorialState.active) {
+      hideTutorialBanner(true);
+      return;
+    }
+    tutorialState.stepIndex++;
+    showCurrentTutorialStep();
+  });
+
+  bindClick('btn-tut-skip', () => {
+    tutorialState.active = false;
+    tutorialState.isEnemyCard = false;
+    MetaStore.data.tutorialDone = true;
+    MetaStore.save();
+    hideTutorialBanner(true);
+  });
+
+  // --------------------------------------------------------------------------
+  // 6. ACOUSTIC WAVE PROPAGATION & LUMINESCENCE ENGINE
   // --------------------------------------------------------------------------
   function emitAcousticWave(x, y, chargeRatio = 0, isSilentIntro = false) {
-    const isWhisper = chargeRatio < 0.2;
-    const maxR = isWhisper
-      ? CONFIG.WHISPER_MAX_R
+    const isWhisper = chargeRatio < 0.15;
+    // The start-of-vault whisper is small; the EMP Revive pulse is silent too,
+    // but at full charge it still lights the whole map.
+    const maxR = isSilentIntro && chargeRatio < 1
+      ? 145
       : CONFIG.WHISPER_MAX_R + (CONFIG.SONAR_MAX_R - CONFIG.WHISPER_MAX_R) * chargeRatio;
-
-    const alertR = isWhisper
-      ? CONFIG.WHISPER_ALERT_R
+    const alertR = isSilentIntro
+      ? 0
       : CONFIG.WHISPER_ALERT_R + (CONFIG.SONAR_ALERT_R - CONFIG.WHISPER_ALERT_R) * chargeRatio;
 
     if (state.waves.length >= CONFIG.MAX_WAVES) {
@@ -1341,14 +1611,15 @@
     state.waves.push({
       x,
       y,
-      radius: 8,
+      radius: 6,
       prevRadius: 0,
       maxRadius: maxR,
       alertRadius: alertR,
-      intensity: isSilentIntro ? 0.55 : (0.55 + 0.45 * chargeRatio),
+      intensity: isSilentIntro ? 0.55 : isWhisper ? 0.72 : 0.92 + chargeRatio * 0.25,
       isWhisper,
       isFootstep: false
     });
+
     if (!isSilentIntro) {
       state.pingsUsed++;
       sound.playPing(chargeRatio);
@@ -2872,231 +3143,6 @@
   }
 
   // --------------------------------------------------------------------------
-  // 11B. IN-GAME TUTORIAL & FIRST-ENCOUNTER ENEMY COACHING
-  // --------------------------------------------------------------------------
-  const TUTORIAL_STEPS = [
-    {
-      id: 'WHISPER_PING',
-      tag: 'TRAINING 1/6',
-      icon: '◌',
-      title: 'Slow Ping (Tap Once)',
-      desc: 'Tap the glowing PING button once (or press Space). Reveals nearby walls quietly without alerting distant hunters.',
-      highlight: 'ping-cyan'
-    },
-    {
-      id: 'SONAR_PULSE',
-      tag: 'TRAINING 2/6',
-      icon: '◎',
-      title: 'Hold Ping (Whole Map)',
-      desc: 'HOLD the glowing PING button for 0.5s+ then release to reveal the whole map—watch out, hunters hear loud pulses!',
-      highlight: 'ping-amber'
-    },
-    {
-      id: 'MOVE',
-      tag: 'TRAINING 3/6',
-      icon: '➤',
-      title: 'Move with Left Button',
-      desc: 'Drag the glowing MOVE stick on the left (or use WASD / Arrow keys) to glide through the vault.',
-      highlight: 'move'
-    },
-    {
-      id: 'KEYCARD',
-      tag: 'TRAINING 4/6',
-      icon: '◆',
-      title: 'Pick Up the Keycard',
-      desc: 'Grab the glowing GOLD KEYCARD first! The Extraction Hatch stays locked until you pick it up.',
-      highlight: 'none'
-    },
-    {
-      id: 'NITRO',
-      tag: 'TRAINING 5/6',
-      icon: '⚡',
-      title: 'Nitro Sprint Boost (Try It!)',
-      desc: 'Tap the glowing NITRO button (or press SHIFT on PC) to burst 1.85x faster!',
-      highlight: 'nitro'
-    },
-    {
-      id: 'EXTRACT',
-      tag: 'TRAINING 6/6',
-      icon: '◎',
-      title: 'Extraction Available!',
-      desc: 'Keycard acquired! Head to the glowing GREEN HATCH to clear the vault and unlock the Sonar Lab.',
-      highlight: 'none'
-    }
-  ];
-
-  const ENEMY_TUTORIALS = {
-    drone: {
-      tag: 'NEW THREAT • SWEEP DRONE',
-      icon: '▲',
-      title: 'Sweep Drone — Outmaneuver',
-      desc: 'Rushes any sound origin. Outmaneuver: Whisper Ping once, then silently glide into an adjacent corridor.'
-    },
-    turret: {
-      tag: 'NEW THREAT • LISTENER TURRET',
-      icon: '◉',
-      title: 'Listener Turret — Outmaneuver',
-      desc: 'Fires a stun laser 0.75s after hearing sound within 350px. Outmaneuver: Never stand still after pinging; duck behind walls.'
-    },
-    hound: {
-      tag: 'NEW THREAT • STALKER HOUND',
-      icon: '◆',
-      title: 'Stalker Hound — Outmaneuver',
-      desc: 'Sprints 1.35x faster for 3s when it hears a Long Sonar Pulse. Outmaneuver: Use Weak Whisper Pings or Acoustic Decoys!'
-    }
-  };
-
-  const tutorialState = {
-    active: false,
-    stepIndex: 0,
-    alertTimer: null
-  };
-
-  function clearTutorialHighlights() {
-    ['sonar-action-btn', 'left-stick-anchor', 'btn-use-nitro'].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.classList.remove('tut-glow-cyan', 'tut-glow-amber', 'tut-glow-emerald');
-    });
-  }
-
-  function applyTutorialHighlight(highlight) {
-    clearTutorialHighlights();
-    if (highlight === 'ping-cyan') {
-      const el = document.getElementById('sonar-action-btn');
-      if (el) el.classList.add('tut-glow-cyan');
-    } else if (highlight === 'ping-amber') {
-      const el = document.getElementById('sonar-action-btn');
-      if (el) el.classList.add('tut-glow-amber');
-    } else if (highlight === 'move') {
-      const el = document.getElementById('left-stick-anchor');
-      if (el) el.classList.add('tut-glow-cyan');
-    } else if (highlight === 'nitro') {
-      const el = document.getElementById('btn-use-nitro');
-      if (el) el.classList.add('tut-glow-emerald');
-    }
-  }
-
-  function showTutorialBanner({ tag, icon, title, desc, borderColor = 'border-cyan-400/50', tagColor = 'text-cyan-400', autoHideMs = 0, highlight = 'none' }) {
-    const banner = document.getElementById('tutorial-banner');
-    if (!banner) return;
-    if (tutorialState.alertTimer) {
-      clearTimeout(tutorialState.alertTimer);
-      tutorialState.alertTimer = null;
-    }
-
-    const panel = banner.firstElementChild;
-    if (panel) {
-      panel.className = `glass-panel rounded-xl p-2.5 border ${borderColor} shadow-[0_0_24px_rgba(34,211,238,0.22)] flex items-start gap-2.5`;
-    }
-    const tagEl = document.getElementById('tut-step-tag');
-    if (tagEl) {
-      tagEl.textContent = tag;
-      tagEl.className = `text-[9px] font-extrabold tracking-[0.16em] ${tagColor} uppercase`;
-    }
-    const iconEl = document.getElementById('tut-icon');
-    if (iconEl) iconEl.textContent = icon;
-    const titleEl = document.getElementById('tut-title');
-    if (titleEl) titleEl.textContent = title;
-    const descEl = document.getElementById('tut-desc');
-    if (descEl) descEl.textContent = desc;
-
-    applyTutorialHighlight(highlight);
-    banner.classList.remove('hidden');
-    if (autoHideMs > 0) {
-      tutorialState.alertTimer = setTimeout(() => {
-        banner.classList.add('hidden');
-        clearTutorialHighlights();
-      }, autoHideMs);
-    }
-  }
-
-  function hideTutorialBanner() {
-    if (tutorialState.alertTimer) {
-      clearTimeout(tutorialState.alertTimer);
-      tutorialState.alertTimer = null;
-    }
-    clearTutorialHighlights();
-    const banner = document.getElementById('tutorial-banner');
-    if (banner) banner.classList.add('hidden');
-  }
-
-  function initTutorialForFloor(floor) {
-    if (!MetaStore.data.tutorialDone && floor === 1) {
-      if ((MetaStore.data.gadgets.nitro || 0) <= 0) {
-        MetaStore.data.gadgets.nitro = 1;
-        MetaStore.save();
-        updateHUD();
-      }
-      tutorialState.active = true;
-      tutorialState.stepIndex = 0;
-      const step = TUTORIAL_STEPS[0];
-      showTutorialBanner({ ...step });
-      return;
-    }
-
-    tutorialState.active = false;
-    const seen = MetaStore.data.seenEnemies || [];
-    for (const e of state.enemies) {
-      if (!seen.includes(e.type) && ENEMY_TUTORIALS[e.type]) {
-        seen.push(e.type);
-        MetaStore.data.seenEnemies = seen;
-        MetaStore.save();
-        const et = ENEMY_TUTORIALS[e.type];
-        const color = e.type === 'drone' ? 'rose' : e.type === 'turret' ? 'amber' : 'purple';
-        showTutorialBanner({
-          ...et,
-          borderColor: `border-${color}-400/60`,
-          tagColor: `text-${color}-400`,
-          autoHideMs: 9000
-        });
-        return;
-      }
-    }
-    hideTutorialBanner();
-  }
-
-  function onTutorialAction(actionId) {
-    if (!tutorialState.active) return;
-    const current = TUTORIAL_STEPS[tutorialState.stepIndex];
-    if (!current) return;
-    if (actionId === 'EXTRACT') {
-      // Reaching the hatch ends training, whichever step was showing.
-      tutorialState.stepIndex = TUTORIAL_STEPS.length;
-    } else if (current.id === actionId) {
-      tutorialState.stepIndex++;
-    } else {
-      return;
-    }
-
-    // Skip steps the player has already done out of order, so none can stick.
-    for (;;) {
-      const pending = TUTORIAL_STEPS[tutorialState.stepIndex];
-      if (!pending) break;
-      const alreadyDone =
-        (pending.id === 'KEYCARD' && state.player.hasKeycard) ||
-        (pending.id === 'NITRO' && (MetaStore.data.gadgets.nitro || 0) <= 0);
-      if (!alreadyDone) break;
-      tutorialState.stepIndex++;
-    }
-
-    if (tutorialState.stepIndex >= TUTORIAL_STEPS.length) {
-      tutorialState.active = false;
-      MetaStore.data.tutorialDone = true;
-      MetaStore.save();
-      hideTutorialBanner();
-    } else {
-      const nextStep = TUTORIAL_STEPS[tutorialState.stepIndex];
-      const isAmber = nextStep.id === 'SONAR_PULSE' || nextStep.id === 'KEYCARD';
-      const isGreen = nextStep.id === 'NITRO' || nextStep.id === 'EXTRACT';
-      showTutorialBanner({
-        ...nextStep,
-        borderColor: isAmber ? 'border-amber-400/65' : isGreen ? 'border-emerald-400/65' : 'border-cyan-400/65',
-        tagColor: isAmber ? 'text-amber-400' : isGreen ? 'text-emerald-400' : 'text-cyan-400'
-      });
-    }
-  }
-
-  // --------------------------------------------------------------------------
   // 12. BUTTON EVENT WIRING & SAFE BOOTSTRAP
   // --------------------------------------------------------------------------
   function bindClick(id, fn) {
@@ -3120,13 +3166,6 @@
     returnScreenAfterModal = fromScreenId;
     document.getElementById('screen-intel').classList.remove('hidden');
   }
-
-  bindClick('btn-tut-skip', () => {
-    tutorialState.active = false;
-    MetaStore.data.tutorialDone = true;
-    MetaStore.save();
-    hideTutorialBanner();
-  });
 
   bindClick('btn-dismiss-shop-tip', () => {
     MetaStore.data.shopTutorialDone = true;
